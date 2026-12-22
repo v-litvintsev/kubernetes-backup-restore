@@ -1,0 +1,7 @@
+.state/
+runs/
+__pycache__/
+.env*
+.DS_Store
+*.mp4
+.state-removed-*/

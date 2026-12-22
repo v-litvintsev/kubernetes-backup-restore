@@ -1,0 +1,12 @@
+.PHONY: setup seed backup schedule delete-app restore verify test-errors demo report test record cleanup
+setup seed backup schedule delete-app restore verify test-errors demo report:
+	python3 scripts/lab.py $@
+test:
+	python3 -m unittest discover -s tests -v
+	@for file in scripts/*.sh; do bash -n "$$file" || exit 1; done
+record:
+	bash scripts/record.sh
+cleanup:
+	@test -s .state/uid && test "$$(kubectl --kubeconfig=.state/config get ns kube-system -o jsonpath='{.metadata.uid}')" = "$$(cat .state/uid)"
+	KUBECONFIG="$$PWD/.state/config" kind delete cluster --name orders-lab
+	mv .state .state-removed-$$(date +%s)

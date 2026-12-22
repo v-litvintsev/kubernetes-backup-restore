@@ -1,0 +1,19 @@
+python3 -m unittest discover -s tests -v
+test_control (test_lab.Lab) ... ok
+test_delete_blocked (test_lab.Lab) ... ok
+test_reject_incomplete (test_lab.Lab) ... ok
+test_sql_api (test_lab.Lab) ... ok
+test_sqlite_roundtrip (test_lab.Lab) ... ok
+test_wrong_cluster (test_lab.Lab) ... unit lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+HTTP /data matches SQL
+unit lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+unit lab {'count': 1000, 'total': 4388500, 'sha256': 'a708fbebc7e31d4684cada975f3b65c4b5a9d4b04d893036b16cb919a4987079'}
+2026-12-22T15:35:01+00:00 delete-app
+Wrong cluster
+delete-app FAIL 0.0 s
+ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.034s
+
+OK

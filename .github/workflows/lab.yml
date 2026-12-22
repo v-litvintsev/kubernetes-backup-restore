@@ -1,0 +1,32 @@
+name: Isolated kind drill
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  drill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.32.2
+      - name: Install CLI
+        run: |
+          curl -fsSLo kind https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64
+          curl -fsSLo kind.sha256sum https://kind.sigs.k8s.io/dl/v0.27.0/kind-linux-amd64.sha256sum
+          echo "$(cut -d ' ' -f1 kind.sha256sum)  kind" | sha256sum -c
+          sudo install kind /usr/local/bin/kind
+          base=https://github.com/vmware-tanzu/velero/releases/download/v1.17.2
+          file=velero-v1.17.2-linux-amd64.tar.gz
+          curl -fsSLO "$base/$file"
+          curl -fsSLO "$base/CHECKSUM"
+          grep "$file" CHECKSUM | sha256sum -c
+          tar xzf "$file"
+          sudo install velero-v1.17.2-linux-amd64/velero /usr/local/bin/velero
+      - run: make test && make demo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: timings
+          path: runs/report.md
