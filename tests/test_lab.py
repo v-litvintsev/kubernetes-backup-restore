@@ -44,6 +44,17 @@ class Lab(unittest.TestCase):
                 lab.delete()
             k.assert_not_called()
 
+    def test_delete_requires_schedule(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(lab, "STATE", Path(d)), \
+                patch.object(lab, "baseline", return_value=lab.expected()), \
+                patch.object(lab, "completed"), patch.object(lab, "k") as k, \
+                patch.object(lab, "get", return_value={"status":{"phase":"Available"}}):
+            Path(d, "manual").write_text("manual-1")
+            Path(d, "manual-1").write_text(json.dumps(lab.expected()))
+            with self.assertRaisesRegex(RuntimeError, "Scheduled"):
+                lab.delete()
+            k.assert_not_called()
+
     def test_wrong_cluster(self):
         with tempfile.TemporaryDirectory() as d, patch.object(lab,"STATE",Path(d)), \
                 patch.object(lab,"RUN",Path(d)/"run"), patch.object(lab,"get") as g, \

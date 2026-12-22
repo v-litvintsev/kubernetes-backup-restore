@@ -1,0 +1,4 @@
+AccessDenied AccessDenied
+NoSuchBucket NoSuchBucket
+SignatureDoesNotMatch SignatureDoesNotMatch
+EndpointConnectionError

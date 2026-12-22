@@ -14,8 +14,9 @@ test:
 record:
 	bash scripts/record.sh
 cleanup:
+	@kubectl --kubeconfig=.state/config config current-context | grep -Eq '^kind-orders-lab(-dr)?$$'
 	@test -s .state/uid && test "$$(kubectl --kubeconfig=.state/config get ns kube-system -o jsonpath='{.metadata.uid}')" = "$$(cat .state/uid)"
-	KUBECONFIG="$$PWD/.state/config" kind delete cluster --name orders-lab
+	KUBECONFIG="$$PWD/.state/config" kind delete cluster --name "$$(kubectl --kubeconfig=.state/config config current-context | sed 's/^kind-//')"
 	mv .state .state-removed-$$(date +%s)
 
 .PHONY: audit

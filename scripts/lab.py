@@ -20,8 +20,16 @@ os.environ["PATH"] = str(ROOT / ".tools/bin") + os.pathsep + os.environ.get("PAT
 os.umask(0o077)
 STATE = ROOT / ".state"
 RUN = ROOT / "runs" / dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-CLUSTER = "orders-lab"
+CLUSTER = (STATE / "cluster").read_text().strip() if (STATE / "cluster").exists() else "orders-lab"
+if CLUSTER not in ("orders-lab", "orders-lab-dr"):
+    raise ValueError("Unexpected kind cluster")
 SOURCE = "orders"
+REPEAT = os.getenv("LAB_REPEAT", "")
+if REPEAT and not re.fullmatch(r"[a-z0-9]{1,10}", REPEAT):
+    raise ValueError("Invalid run suffix")
+SUFFIX = "-" + REPEAT if REPEAT else ""
+TARGET = "orders-dr" + SUFFIX
+DAILY = "daily" + SUFFIX
 os.environ["KUBECONFIG"] = str(STATE / "config")
 os.environ["VELERO_NAMESPACE"] = "velero"
 
@@ -44,7 +52,7 @@ def k(ns, *args, **kw):
 
 
 def v(*args):
-    return run("velero", *args)
+    return run("velero", *args, timeout=1200)
 
 
 def get(ns, kind, *args):
@@ -62,7 +70,7 @@ def wait(fn, seconds=600):
 
 
 def save(name, value):
-    (RUN / name).write_text(value + "\n")
+    (RUN / name).write_text(re.sub(r"https?://\S+\?X-Amz-\S+", "[signed URL removed]", value) + "\n")
 
 
 def secret(ns, name, data):
@@ -129,7 +137,7 @@ def cluster_identity():
     if config.exists():
         print("Проверка существующего кластера kind", CLUSTER)
         nodes = run("kind", "get", "nodes", "--name", CLUSTER).splitlines()
-        check(nodes == [CLUSTER + "-control-plane"], "Нет ожидаемого узла orders-lab-control-plane")
+        check(nodes == [CLUSTER + "-control-plane"], f"Нет ожидаемого узла {CLUSTER}-control-plane")
         state = run("docker", "inspect", "--format", "{{.State.Status}}", nodes[0])
         if state == "exited":
             print("Запуск остановленного узла", nodes[0])
@@ -162,32 +170,50 @@ def cluster_identity():
     if uidfile.exists():
         check(uidfile.read_text() == uid, "Wrong cluster")
     k("default", "wait", "nodes", "--all", "--for=condition=Ready", "--timeout=180s")
+    for ns, resource in [("kube-system", "ds/kindnet"), ("kube-system", "ds/kube-proxy"),
+                         ("kube-system", "deploy/coredns"), ("local-path-storage", "deploy/local-path-provisioner")]:
+        k(ns, "rollout", "status", resource, "--timeout=180s")
     namespaces = {entry["metadata"]["name"] for entry in get("default","namespaces")["items"]}
     check(not namespaces.intersection({SOURCE, "orders-dr", "storage", "velero"}),
           "В кластере уже есть ресурсы стенда. Перезапись запрещена.")
     uidfile.write_text(uid)
 
 
-def setup():
-    doctor()
-    cluster_identity()
-    print("Сборка образа FastAPI и загрузка в kind")
-    run("docker", "build", "-t", "lab-api:1", "app", timeout=900)
-    run("kind", "load", "docker-image", "lab-api:1", "--name", CLUSTER)
-    token = lambda: secrets.token_hex(24)
-    (STATE / "db").write_text(json.dumps(dict(POSTGRES_PASSWORD=token(), READER=token())))
-    print("Установка PostgreSQL, приложения и MinIO")
+def install_source():
     namespace(SOURCE, "source")
     k(SOURCE, "create", "configmap", "ops", "--from-file=scripts/start.sh",
       "--from-file=scripts/capture.sh", "--from-file=scripts/recovery-test.sh")
     k(SOURCE, "apply", "-f", "infra/app.yaml")
+    k(SOURCE, "label", "configmap/kube-root-ca.crt", "velero.io/exclude-from-backup=true")
+
+def setup():
+    if REPEAT:
+        doctor()
+        check((STATE / "uid").read_text() == ready_uid(), "Wrong cluster")
+        check(get("velero", "bsl/default")["status"]["phase"] == "Available", "S3 offline")
+        for ns in [SOURCE, TARGET, "orders-stop", "orders-retry"]:
+            check(not k("default","get","ns/"+ns,"--ignore-not-found"), "Destination exists")
+        check(not k("velero","get","schedule/"+DAILY,"--ignore-not-found"), "Schedule exists")
+        print("Existing MinIO and Velero verified. Installing fresh orders.")
+        install_source()
+        ready(SOURCE, "db")
+        return
+    doctor()
+    cluster_identity()
+    print("Сборка образа FastAPI и загрузка в kind")
+    run("docker", "build", "-t", "lab-api:1", "app", timeout=2400)
+    run("kind", "load", "docker-image", "lab-api:1", "--name", CLUSTER)
+    token = lambda: secrets.token_hex(24)
+    (STATE / "db").write_text(json.dumps(dict(POSTGRES_PASSWORD=token(), READER=token())))
+    print("Установка PostgreSQL, приложения и MinIO")
+    install_source()
     k("default", "create", "ns", "storage")
     key = token()
     secret("storage", "storage", dict(MINIO_ROOT_USER="labadmin", MINIO_ROOT_PASSWORD=token(),
                                       ACCESS="labvelero", BLOCKED="labblocked", DENIED_KEY=token(), KEY=key))
     k("storage", "create", "configmap", "policy", "--from-file=infra/policy.json")
     k("storage", "apply", "-f", "infra/minio.yaml")
-    k("storage", "wait", "job/bucket", "--for=condition=complete", "--timeout=300s")
+    k("storage", "wait", "job/bucket", "--for=condition=complete", "--timeout=1800s", timeout=1810)
     print("Бакет создан. Установка Velero")
     cred = STATE / "s3"
     cred.write_text("[default]\naws_access_key_id=labvelero\naws_secret_access_key=" + key + "\n")
@@ -213,7 +239,7 @@ def setup():
 
 
 def ready(ns, pod):
-    k(ns, "wait", "pod/" + pod, "--for=condition=Ready", "--timeout=300s")
+    k(ns, "wait", "pod/" + pod, "--for=condition=Ready", "--timeout=1800s", timeout=1810)
 
 
 def sql(ns, statement, database="lab"):
@@ -293,29 +319,29 @@ def backup():
     before = baseline()
     name = "manual-" + str(int(time.time()))
     v("backup", "create", name, "--include-namespaces", SOURCE, "--snapshot-volumes=false",
-      "--exclude-resources", "secrets,persistentvolumes,events", "--ttl", "168h")
+      "--exclude-resources", "secrets,events", "--ttl", "168h")
     accept(name, before)
-    (STATE / "manual").write_text(name)
+    (STATE / ("manual"+SUFFIX)).write_text(name)
 
 
 def schedule():
     before = baseline()
-    schedule_doc = Path("infra/schedule.yaml").read_text()
+    schedule_doc = Path("infra/schedule.yaml").read_text().replace("name: daily,", "name: "+DAILY+",")
     k("velero", "create", "-f", "-", stdin=schedule_doc.replace("0 2 * * *", "* * * * *"))
     def latest():
-        records = get("velero", "backups", "-l", "velero.io/schedule-name=daily")["items"]
+        records = get("velero", "backups", "-l", "velero.io/schedule-name="+DAILY)["items"]
         return records and records[0]["metadata"]["name"]
     try:
         name = wait(latest, 240)
     finally:
-        k("velero", "patch", "schedule/daily", "--type=merge", "-p",
+        k("velero", "patch", "schedule/"+DAILY, "--type=merge", "-p",
           '{"spec":{"schedule":"0 2 * * *"}}')
     accept(name, before)
-    (STATE / "scheduled").write_text(name)
+    (STATE / ("scheduled"+SUFFIX)).write_text(name)
 
 
 def selected():
-    return (STATE / "manual").read_text()
+    return (STATE / ("manual"+SUFFIX)).read_text()
 
 
 def delete():
@@ -323,18 +349,24 @@ def delete():
     check(baseline() == json.loads((STATE / name).read_text()), "Source changed")
     completed("backup", name, "podvolumebackups", "backup")
     check(get("velero", "bsl/default")["status"]["phase"] == "Available", "S3 offline")
-    if (STATE / "scheduled").exists():
-        k("velero", "patch", "schedule/daily", "--type=merge", "-p", '{"spec":{"paused":true}}')
-    check(not k("default", "get", "ns/orders-dr", "--ignore-not-found"), "Destination exists")
+    check((STATE / ("scheduled"+SUFFIX)).exists(), "Scheduled backup required")
+    daily = (STATE / ("scheduled"+SUFFIX)).read_text()
+    check(daily.startswith("daily-") and json.loads((STATE / daily).read_text()) == expected(),
+          "Invalid scheduled backup")
+    completed("backup", daily, "podvolumebackups", "backup")
+    k("velero", "patch", "schedule/"+DAILY, "--type=merge", "-p", '{"spec":{"paused":true}}')
+    check(not k("default", "get", "ns/"+TARGET, "--ignore-not-found"), "Destination exists")
     check(not any(b.get("status", {}).get("phase") not in
                   ("Completed", "Failed", "PartiallyFailed", "FailedValidation")
                   for b in get("velero", "backups")["items"]), "Backup in progress")
     print(k("default", "delete", "ns/orders", "--timeout=240s"))
     check(not k("default", "get", "ns/orders", "--ignore-not-found"), "Deletion pending")
+    print("Confirmed orders absent")
 
 
-def restore(target="orders-dr", mode="restore"):
-    name = selected()
+def restore(target=TARGET, mode="restore"):
+    name = (STATE / ("scheduled"+SUFFIX)).read_text() if target == "orders-retry" else selected()
+    print("Restore", name, "to", target)
     check(not k("default", "get", "ns/"+target, "--ignore-not-found"), "Destination exists")
     namespace(target, mode)
     ref = "recover-" + secrets.token_hex(5)
@@ -357,12 +389,12 @@ def restore(target="orders-dr", mode="restore"):
     completed("restore", ref, "podvolumerestores", "restore")
     job("restore", ref)
     ready(target, "db")
-    verify(target)
+    verify(target, name)
 
 
-def verify(ns="orders-dr"):
+def verify(ns=TARGET, name=None):
     print(k(ns, "get", "pod,pvc,svc,deploy"))
-    check(measure(ns) == json.loads((STATE / selected()).read_text()), "Baseline mismatch")
+    check(measure(ns) == json.loads((STATE / (name or selected())).read_text()), "Baseline mismatch")
     sql(ns, "DROP DATABASE IF EXISTS lab_dump_check;\nCREATE DATABASE lab_dump_check;")
     k(ns, "exec", "db", "--", "bash", "-ec",
       "cd /vault && sha256sum -c dump.sha256 && pg_restore --exit-on-error -U postgres -d lab_dump_check lab.dump")
@@ -373,7 +405,7 @@ def verify(ns="orders-dr"):
 
 def errors():
     job("errors")
-    if k("default", "get", "ns/orders-dr", "--ignore-not-found"):
+    if k("default", "get", "ns/"+TARGET, "--ignore-not-found"):
         try:
             restore()
         except RuntimeError as err:

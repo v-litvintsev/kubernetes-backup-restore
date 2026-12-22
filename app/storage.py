@@ -40,13 +40,13 @@ if mode == "errors":
     else:
         raise RuntimeError("Unexpected network success")
 else:
-    prefix = f"backups/{name}/"
+    prefix = f"restores/{name}/" if mode == "restore" else f"backups/{name}/"
     items = [obj for page in regular.get_paginator("list_objects_v2").paginate(Bucket="velero")
              for obj in page.get("Contents", [])]
     for path in [prefix, "kopia/", ""]:
         print(path or "bucket", sum(i["Size"] for i in items if i["Key"].startswith(path)), "bytes")
     if mode == "restore":
-        key = f"restores/{name}/{name}-logs.gz"
+        key = f"restores/{name}/restore-{name}-logs.gz"
     else:
         key = f"{prefix}{name}-logs.gz"
     if key not in [i["Key"] for i in items]:

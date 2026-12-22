@@ -1,0 +1,15 @@
+{
+  "completionTimestamp": "2026-12-22T17:35:36Z",
+  "expiration": "2026-12-29T17:35:30Z",
+  "formatVersion": "1.1.0",
+  "hookStatus": {
+    "hooksAttempted": 1
+  },
+  "phase": "Completed",
+  "progress": {
+    "itemsBackedUp": 39,
+    "totalItems": 39
+  },
+  "startTimestamp": "2026-12-22T17:35:30Z",
+  "version": 1
+}

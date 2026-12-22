@@ -18,11 +18,11 @@ class Resume(TestCase):
              patch.object(lab,"k"), patch.object(lab,"get",return_value={"items":[]}):
             config = "server: https://localhost:1234\\ncertificate-authority-data: test".replace("\\n","\n")
             Path(d,"config").write_text(config)
-            run.side_effect = ["orders-lab-control-plane", "running", config]
+            run.side_effect = [lab.CLUSTER+"-control-plane", "running", config]
             lab.cluster_identity()
             self.assertEqual(Path(d,"uid").read_text(),"stable")
             self.assertTrue(all(call.args[1] in ("get","inspect") for call in run.call_args_list))
-            run.side_effect = ["orders-lab-control-plane", "running", config+"X"]
+            run.side_effect = [lab.CLUSTER+"-control-plane", "running", config+"X"]
             with self.assertRaisesRegex(RuntimeError,"CA"):
                 lab.cluster_identity()
 

@@ -16,7 +16,7 @@
 Дождитесь Available. Выполните независимую проверку.
 
     velero backup create vk-probe --storage-location vk --include-namespaces orders \
-      --exclude-resources secrets,persistentvolumes,events --snapshot-volumes=false --wait
+      --exclude-resources secrets,events --snapshot-volumes=false --wait
     velero backup describe vk-probe --details
     kubectl -n velero get podvolumebackups -l velero.io/backup-name=vk-probe
 

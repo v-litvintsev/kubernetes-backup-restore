@@ -1,0 +1,10 @@
+evidence/demo
+setup PASS 6.537 s
+seed PASS 4.043 s
+backup PASS 10.234 s
+schedule PASS 67.082 s
+delete-app PASS 11.607 s
+restore PASS 17.322 s
+verify PASS 0.708 s
+test-errors PASS 85.876 s
+Проверка журналов demo пройдена

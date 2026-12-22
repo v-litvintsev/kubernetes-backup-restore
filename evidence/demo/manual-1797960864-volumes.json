@@ -1,0 +1,14 @@
+[
+  {
+    "acceptedTimestamp": "2026-12-22T17:34:25Z",
+    "completionTimestamp": "2026-12-22T17:34:28Z",
+    "path": "/0041d89c-6e70-40f5-88f1-fb5c388cf0bc",
+    "phase": "Completed",
+    "progress": {
+      "bytesDone": 48057821,
+      "totalBytes": 48057821
+    },
+    "snapshotID": "9eadba101df987baa4ec27e2afef592c",
+    "startTimestamp": "2026-12-22T17:34:26Z"
+  }
+]

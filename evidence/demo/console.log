@@ -1,0 +1,166 @@
+2026-12-22T17:34:13+00:00 setup
+kind OK lab/.tools/bin/kind kind v0.27.0 go1.23.6 darwin/arm64
+kubectl OK lab/.tools/bin/kubectl v1.32.2
+velero OK lab/.tools/bin/velero Client:
+docker OK /usr/local/bin/docker 24.0.6
+Existing MinIO and Velero verified. Installing fresh orders.
+setup PASS 6.537 s
+2026-12-22T17:34:20+00:00 seed
+orders lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+HTTP /data matches SQL
+seed PASS 4.043 s
+2026-12-22T17:34:24+00:00 backup
+orders lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+HTTP /data matches SQL
+NAME                       READY   STATUS    RESTARTS   AGE
+pod/db                     1/1     Running   0          10s
+pod/web-7d599c669f-p8qtx   1/1     Running   0          10s
+
+NAME                          STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data    Bound    pvc-087bf9bf-3917-470b-b7dd-7714d20b45bc   2Gi        RWO            standard       <unset>                 10s
+persistentvolumeclaim/vault   Bound    pvc-692ef3d8-3fc6-448d-97c5-12852465a313   2Gi        RWO            standard       <unset>                 10s
+
+NAME          TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/db    ClusterIP   <cluster-ip>   <none>        5432/TCP   10s
+service/web   ClusterIP   <cluster-ip>   <none>        8080/TCP   10s
+
+NAME                  READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/web   1/1     1            1           10s
+manual-1797960864 Completed podvolumebackups Completed 2026-12-22T17:34:24Z 2026-12-22T17:34:30Z
+backups/manual-1797960864/ 22597 bytes
+kopia/ 32466406 bytes
+bucket 32588791 bytes
+47088	/vault/base
+12	/vault/lab.dump
+Accepted manual-1797960864
+backup PASS 10.234 s
+2026-12-22T17:34:34+00:00 schedule
+orders lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+HTTP /data matches SQL
+NAME                       READY   STATUS    RESTARTS   AGE
+pod/db                     1/1     Running   0          20s
+pod/web-7d599c669f-p8qtx   1/1     Running   0          20s
+
+NAME                          STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data    Bound    pvc-087bf9bf-3917-470b-b7dd-7714d20b45bc   2Gi        RWO            standard       <unset>                 20s
+persistentvolumeclaim/vault   Bound    pvc-692ef3d8-3fc6-448d-97c5-12852465a313   2Gi        RWO            standard       <unset>                 20s
+
+NAME          TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/db    ClusterIP   <cluster-ip>   <none>        5432/TCP   20s
+service/web   ClusterIP   <cluster-ip>   <none>        8080/TCP   20s
+
+NAME                  READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/web   1/1     1            1           20s
+daily-v3-20261222173530 Completed podvolumebackups Completed 2026-12-22T17:35:30Z 2026-12-22T17:35:36Z
+backups/daily-v3-20261222173530/ 22757 bytes
+kopia/ 34982273 bytes
+bucket 35127602 bytes
+47168	/vault/base
+12	/vault/lab.dump
+Accepted daily-v3-20261222173530
+schedule PASS 67.082 s
+2026-12-22T17:35:41+00:00 delete-app
+orders lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+HTTP /data matches SQL
+NAME                       READY   STATUS    RESTARTS   AGE
+pod/db                     1/1     Running   0          87s
+pod/web-7d599c669f-p8qtx   1/1     Running   0          87s
+
+NAME                          STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data    Bound    pvc-087bf9bf-3917-470b-b7dd-7714d20b45bc   2Gi        RWO            standard       <unset>                 87s
+persistentvolumeclaim/vault   Bound    pvc-692ef3d8-3fc6-448d-97c5-12852465a313   2Gi        RWO            standard       <unset>                 87s
+
+NAME          TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/db    ClusterIP   <cluster-ip>   <none>        5432/TCP   87s
+service/web   ClusterIP   <cluster-ip>   <none>        8080/TCP   87s
+
+NAME                  READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/web   1/1     1            1           87s
+manual-1797960864 Completed podvolumebackups Completed 2026-12-22T17:34:24Z 2026-12-22T17:34:30Z
+daily-v3-20261222173530 Completed podvolumebackups Completed 2026-12-22T17:35:30Z 2026-12-22T17:35:36Z
+namespace "orders" deleted
+Confirmed orders absent
+delete-app PASS 11.607 s
+2026-12-22T17:35:53+00:00 restore
+Restore manual-1797960864 to orders-dr-v3
+recover-cae6e6530f Completed podvolumerestores Completed 2026-12-22T17:35:53Z 2026-12-22T17:36:03Z
+backups/recover-cae6e6530f/ 0 bytes
+kopia/ 34982273 bytes
+bucket 35131027 bytes
+NAME                       READY   STATUS    RESTARTS   AGE
+pod/db                     1/1     Running   0          16s
+pod/web-7d599c669f-p8qtx   1/1     Running   0          15s
+
+NAME                          STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data    Bound    pvc-25ac682d-8eda-43de-ac76-360057e68586   2Gi        RWO            standard       <unset>                 16s
+persistentvolumeclaim/vault   Bound    pvc-0b0bdd4e-6fa6-4b45-9af5-e938a512df03   2Gi        RWO            standard       <unset>                 16s
+
+NAME          TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/db    ClusterIP   <cluster-ip>   <none>        5432/TCP   15s
+service/web   ClusterIP   <cluster-ip>   <none>        8080/TCP   15s
+
+NAME                  READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/web   1/1     1            1           15s
+orders-dr-v3 lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+HTTP /data matches SQL
+orders-dr-v3 lab_dump_check {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+Verified physical and logical copies
+restore PASS 17.322 s
+2026-12-22T17:36:10+00:00 verify
+NAME                       READY   STATUS    RESTARTS   AGE
+pod/db                     1/1     Running   0          17s
+pod/web-7d599c669f-p8qtx   1/1     Running   0          16s
+
+NAME                          STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data    Bound    pvc-25ac682d-8eda-43de-ac76-360057e68586   2Gi        RWO            standard       <unset>                 17s
+persistentvolumeclaim/vault   Bound    pvc-0b0bdd4e-6fa6-4b45-9af5-e938a512df03   2Gi        RWO            standard       <unset>                 17s
+
+NAME          TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/db    ClusterIP   <cluster-ip>   <none>        5432/TCP   16s
+service/web   ClusterIP   <cluster-ip>   <none>        8080/TCP   16s
+
+NAME                  READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/web   1/1     1            1           16s
+orders-dr-v3 lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+HTTP /data matches SQL
+orders-dr-v3 lab_dump_check {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+Verified physical and logical copies
+verify PASS 0.708 s
+2026-12-22T17:36:11+00:00 test-errors
+AccessDenied AccessDenied
+NoSuchBucket NoSuchBucket
+SignatureDoesNotMatch SignatureDoesNotMatch
+EndpointConnectionError
+Restore manual-1797960864 to orders-dr-v3
+Occupied destination rejected
+Restore manual-1797960864 to orders-stop
+backups/recover-b6f38608a6/ 0 bytes
+kopia/ 34982273 bytes
+bucket 35134557 bytes
+recover-b6f38608a6 PartiallyFailed interrupted in restore hook
+Restore daily-v3-20261222173530 to orders-retry
+recover-e42475d18d Completed podvolumerestores Completed 2026-12-22T17:37:09Z 2026-12-22T17:37:18Z
+backups/recover-e42475d18d/ 0 bytes
+kopia/ 34982273 bytes
+bucket 35137979 bytes
+NAME                       READY   STATUS    RESTARTS   AGE
+pod/db                     1/1     Running   0          15s
+pod/web-7d599c669f-p8qtx   1/1     Running   0          15s
+
+NAME                          STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data    Bound    pvc-03928d35-ff2e-4681-abea-5f4315b6c026   2Gi        RWO            standard       <unset>                 16s
+persistentvolumeclaim/vault   Bound    pvc-84123891-8666-4ee8-aab2-fb79773ae507   2Gi        RWO            standard       <unset>                 15s
+
+NAME          TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE
+service/db    ClusterIP   <cluster-ip>   <none>        5432/TCP   15s
+service/web   ClusterIP   <cluster-ip>    <none>        8080/TCP   15s
+
+NAME                  READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/web   1/1     1            1           15s
+orders-retry lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+HTTP /data matches SQL
+orders-retry lab_dump_check {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+Verified physical and logical copies
+orders-retry lab {'count': 1000, 'total': 4388501, 'sha256': 'a49cc9c6f4d973899137e06f18b0ec78b3aded0b50f370e2a189acf998c4dff7'}
+Detected changed row
+test-errors PASS 85.876 s

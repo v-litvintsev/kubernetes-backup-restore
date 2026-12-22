@@ -1,0 +1,13 @@
+[
+  {
+    "acceptedTimestamp": "2026-12-22T17:35:59Z",
+    "completionTimestamp": "2026-12-22T17:36:03Z",
+    "node": "orders-lab-dr-control-plane",
+    "phase": "Completed",
+    "progress": {
+      "bytesDone": 48057821,
+      "totalBytes": 48057821
+    },
+    "startTimestamp": "2026-12-22T17:36:00Z"
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "completionTimestamp": "2026-12-22T17:36:25Z",
+  "errors": 1,
+  "hookStatus": {
+    "hooksAttempted": 1,
+    "hooksFailed": 1
+  },
+  "phase": "PartiallyFailed",
+  "progress": {
+    "itemsRestored": 16,
+    "totalItems": 16
+  },
+  "startTimestamp": "2026-12-22T17:36:15Z"
+}
