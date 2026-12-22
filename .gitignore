@@ -5,3 +5,4 @@ __pycache__/
 .DS_Store
 *.mp4
 .state-removed-*/
+.tools/

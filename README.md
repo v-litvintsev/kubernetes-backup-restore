@@ -6,12 +6,12 @@
 
 Требуются Docker с доступом к сокету и реестрам, make, Python 3.9+, Bash, kind 0.27.0, kubectl 1.32.x, Velero CLI 1.17.2. Рекомендуется 4 CPU, 8 ГБ памяти и 20 ГБ свободного места для Docker. Отдельно устанавливать PostgreSQL, mc или пакеты Python на хост не нужно. Для Apple Silicon выбирайте darwin-arm64. Используйте версии из [kind](https://github.com/kubernetes-sigs/kind/releases/tag/v0.27.0), [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/), [Velero](https://github.com/velero-io/velero/releases/tag/v1.17.2). Сверьте контрольные суммы релизов. Включите Docker Desktop и дождитесь успешного ответа сервера. Не меняйте права сокета на общедоступные.
 
-    docker info
-    kind version
-    kubectl version --client
-    velero version --client-only
+    make deps
+    make doctor
     make test
     make demo
+
+Команда make deps загружает три CLI с проверкой SHA-256 в .tools/bin без sudo. Нужен curl и доступ к GitHub и dl.k8s.io. Make и scripts/lab.py автоматически используют эти версии. Для ручных команд в терминале выполните export PATH="$PWD/.tools/bin:$PATH". Установку можно пропустить, если make doctor уже проходит. После сбоя до создания кластера очистка не нужна.
 
 Вместо make demo можно выполнить **make record** из терминала на основном экране macOS. Требуется разрешение на запись экрана для терминала. Уберите приватные окна и уведомления. Через 5 секунд начнётся запись всего основного экрана в runs/*.mov. Проверяйте файл после остановки. Не запускайте demo повторно в уже созданном стенде.
 

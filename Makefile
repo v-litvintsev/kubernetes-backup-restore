@@ -1,3 +1,10 @@
+.DEFAULT_GOAL := doctor
+export PATH := $(CURDIR)/.tools/bin:$(PATH)
+.PHONY: deps doctor
+deps:
+	python3 scripts/deps.py
+doctor:
+	python3 scripts/lab.py doctor
 .PHONY: setup seed backup schedule delete-app restore verify test-errors demo report test record cleanup
 setup seed backup schedule delete-app restore verify test-errors demo report:
 	python3 scripts/lab.py $@

@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
+import re
 import subprocess as sp
 import sys
 import time
@@ -14,6 +16,7 @@ sys.path.insert(0, str(ROOT / "app"))
 from control import expected
 
 os.chdir(ROOT)
+os.environ["PATH"] = str(ROOT / ".tools/bin") + os.pathsep + os.environ.get("PATH","")
 os.umask(0o077)
 STATE = ROOT / ".state"
 RUN = ROOT / "runs" / dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -72,12 +75,38 @@ def namespace(ns, mode):
     secret(ns, "database", dict(json.loads((STATE / "db").read_text()), MODE=mode))
 
 
+def doctor():
+    failures = []
+    for name, args, version in [
+        ("kind", ["version"], r"v0\.(?:2[7-9]|[3-9][0-9])\."),
+        ("kubectl", ["version", "--client", "-o", "json"], r"v1\.3[123]\."),
+        ("velero", ["version", "--client-only"], r"v1\.17\."),
+        ("docker", ["version", "--format", "{{.Server.Version}}"], None),
+    ]:
+        path = shutil.which(name)
+        try:
+            if not path:
+                raise RuntimeError("команда не найдена")
+            result = run(name, *args, timeout=20)
+            check(bool(result), "нет ответа с версией")
+            if name == "kubectl":
+                result = json.loads(result)["clientVersion"]["gitVersion"]
+            if version and not re.search(version, result):
+                raise RuntimeError("неподходящая версия " + result[:120])
+            print(name, "OK", path, result.splitlines()[0] if result else "")
+        except (RuntimeError, OSError, sp.TimeoutExpired, ValueError, KeyError) as exc:
+            print(name, "FAIL", exc)
+            failures.append(name)
+    if set(failures) - {"docker"}:
+        print("Выполните make deps для локальной установки kind 0.27.0, kubectl 1.32.2 и Velero 1.17.2.")
+    if "docker" in failures:
+        print("Проверьте Docker Desktop и доступ к серверу через docker info.")
+    check(not failures, "Не пройдена проверка окружения: " + ", ".join(failures))
+
+
 def setup():
+    doctor()
     check(not (STATE / "config").exists(), "Already initialized")
-    run("docker", "info")
-    run("kind", "version")
-    run("kubectl", "version", "--client")
-    check("v1.17." in run("velero", "version", "--client-only"), "Use Velero 1.17.x")
     run("kind", "create", "cluster", "--name", CLUSTER, "--config", "infra/kind.yaml",
         "--kubeconfig", os.environ["KUBECONFIG"], "--wait", "180s", timeout=600)
     (STATE / "uid").write_text(get("default", "namespace/kube-system")["metadata"]["uid"])
@@ -329,6 +358,12 @@ def dispatch():
     import contextlib
     RUN.mkdir(parents=True)
     action = sys.argv[1]
+    if action == "doctor":
+        try:
+            doctor()
+        except RuntimeError as err:
+            raise SystemExit(str(err))
+        return
     if action == "report":
         report()
         return
