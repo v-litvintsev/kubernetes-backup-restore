@@ -1,19 +1,42 @@
 python3 -m unittest discover -s tests -v
+test_clients (test_deps.Dependencies) ... ok
+test_installer (test_deps.Dependencies) ... kind OK kind kind v0.27.0
+kubectl OK kubectl v1.32.2
+velero OK velero Client: Version: v1.17.2
+docker OK docker 24.0.6
+Загрузка velero velero.tar.gz
+Загрузка velero velero.tar.gz
+ok
+test_missing_tools (test_deps.Dependencies) ... ok
 test_control (test_lab.Lab) ... ok
 test_delete_blocked (test_lab.Lab) ... ok
 test_reject_incomplete (test_lab.Lab) ... ok
 test_sql_api (test_lab.Lab) ... ok
 test_sqlite_roundtrip (test_lab.Lab) ... ok
-test_wrong_cluster (test_lab.Lab) ... unit lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
+test_wrong_cluster (test_lab.Lab) ... kind FAIL команда не найдена
+kubectl FAIL команда не найдена
+velero FAIL команда не найдена
+docker FAIL команда не найдена
+Выполните make deps для локальной установки kind 0.27.0, kubectl 1.32.2 и Velero 1.17.2.
+Проверьте Docker Desktop и доступ к серверу через docker info.
+unit lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
 HTTP /data matches SQL
 unit lab {'count': 1000, 'total': 4388500, 'sha256': 'f44a5c5e3e3a2ec70f7aebe2915716f62ec662af5ea4b05d1b53e0208f974728'}
 unit lab {'count': 1000, 'total': 4388500, 'sha256': 'a708fbebc7e31d4684cada975f3b65c4b5a9d4b04d893036b16cb919a4987079'}
-2026-12-22T15:35:01+00:00 delete-app
+2026-12-22T16:02:44+00:00 delete-app
 Wrong cluster
 delete-app FAIL 0.0 s
 ok
+test_api_eof (test_resume.Resume) ... ok
+test_existing_kind (test_resume.Resume) ... ok
+test_slow_log (test_resume.Resume) ... ok
 
 ----------------------------------------------------------------------
-Ran 6 tests in 0.034s
+Ran 12 tests in 0.021s
 
 OK
+Kubernetes API: EOF. Повтор 2/2
+Проверка существующего кластера kind orders-lab
+Ожидание готовности API и узла
+Проверка существующего кластера kind orders-lab
+Пропущен журнал a

@@ -17,3 +17,7 @@ cleanup:
 	@test -s .state/uid && test "$$(kubectl --kubeconfig=.state/config get ns kube-system -o jsonpath='{.metadata.uid}')" = "$$(cat .state/uid)"
 	KUBECONFIG="$$PWD/.state/config" kind delete cluster --name orders-lab
 	mv .state .state-removed-$$(date +%s)
+
+.PHONY: audit
+audit:
+	python3 scripts/audit.py

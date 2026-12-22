@@ -104,16 +104,79 @@ def doctor():
     check(not failures, "Не пройдена проверка окружения: " + ", ".join(failures))
 
 
+def ready_uid(attempts=25):
+    """Retry reads only. An API EOF must never replay a mutation."""
+    for attempt in range(attempts):
+        try:
+            ok = k("default", "get", "--raw=/readyz", "--request-timeout=5s", timeout=10)
+            check(ok.strip() == "ok", "API not ready")
+            raw = k("default", "get", "namespace/kube-system", "-o", "json",
+                    "--request-timeout=5s", timeout=10)
+            uid = json.loads(raw)["metadata"]["uid"]
+            check(uid, "Empty kube-system UID")
+            return uid
+        except (RuntimeError, sp.TimeoutExpired, json.JSONDecodeError) as err:
+            if attempt + 1 == attempts or "Forbidden" in str(err) or "Unauthorized" in str(err):
+                raise
+            print(f"Kubernetes API: {err}. Повтор {attempt+2}/{attempts}")
+            time.sleep(4)
+
+
+def cluster_identity():
+    config = STATE / "config"
+    uidfile = STATE / "uid"
+    check(not (STATE / "db").exists(), "Приложение уже устанавливалось. Проверьте журналы перед повтором.")
+    if config.exists():
+        print("Проверка существующего кластера kind", CLUSTER)
+        nodes = run("kind", "get", "nodes", "--name", CLUSTER).splitlines()
+        check(nodes == [CLUSTER + "-control-plane"], "Нет ожидаемого узла orders-lab-control-plane")
+        state = run("docker", "inspect", "--format", "{{.State.Status}}", nodes[0])
+        if state == "exited":
+            print("Запуск остановленного узла", nodes[0])
+            run("docker", "start", nodes[0])
+        else:
+            check(state == "running", "Состояние узла kind: " + state)
+        current = run("kind", "get", "kubeconfig", "--name", CLUSTER, quiet=True)
+        def field(text, key):
+            values = [line.strip().split(":", 1)[1].strip() for line in text.splitlines()
+                      if line.strip().startswith(key + ":")]
+            check(len(values) == 1 and values[0], "Некорректный kubeconfig")
+            return values[0]
+        original = config.read_text()
+        ca = "certificate-authority-data"
+        check(field(current, ca) == field(original, ca), "CA кластера kind изменился")
+        if field(current, "server") != field(original, "server"):
+            check(re.fullmatch(r"https://127[.]0[.]0[.]1:[0-9]+", field(current, "server")),
+                  "Неожиданный адрес Kubernetes")
+            temp = STATE / "config.next"
+            temp.write_text(current + "\n")
+            temp.replace(config)
+            print("Обновлён локальный порт API после перезапуска Docker")
+    else:
+        check(not uidfile.exists(), "Нет kubeconfig существующего стенда")
+        print("Создание kind", CLUSTER)
+        run("kind", "create", "cluster", "--name", CLUSTER, "--config", "infra/kind.yaml",
+            "--kubeconfig", os.environ["KUBECONFIG"], "--wait", "180s", timeout=600)
+    print("Ожидание готовности API и узла")
+    uid = ready_uid()
+    if uidfile.exists():
+        check(uidfile.read_text() == uid, "Wrong cluster")
+    k("default", "wait", "nodes", "--all", "--for=condition=Ready", "--timeout=180s")
+    namespaces = {entry["metadata"]["name"] for entry in get("default","namespaces")["items"]}
+    check(not namespaces.intersection({SOURCE, "orders-dr", "storage", "velero"}),
+          "В кластере уже есть ресурсы стенда. Перезапись запрещена.")
+    uidfile.write_text(uid)
+
+
 def setup():
     doctor()
-    check(not (STATE / "config").exists(), "Already initialized")
-    run("kind", "create", "cluster", "--name", CLUSTER, "--config", "infra/kind.yaml",
-        "--kubeconfig", os.environ["KUBECONFIG"], "--wait", "180s", timeout=600)
-    (STATE / "uid").write_text(get("default", "namespace/kube-system")["metadata"]["uid"])
+    cluster_identity()
+    print("Сборка образа FastAPI и загрузка в kind")
     run("docker", "build", "-t", "lab-api:1", "app", timeout=900)
     run("kind", "load", "docker-image", "lab-api:1", "--name", CLUSTER)
     token = lambda: secrets.token_hex(24)
     (STATE / "db").write_text(json.dumps(dict(POSTGRES_PASSWORD=token(), READER=token())))
+    print("Установка PostgreSQL, приложения и MinIO")
     namespace(SOURCE, "source")
     k(SOURCE, "create", "configmap", "ops", "--from-file=scripts/start.sh",
       "--from-file=scripts/capture.sh", "--from-file=scripts/recovery-test.sh")
@@ -125,6 +188,7 @@ def setup():
     k("storage", "create", "configmap", "policy", "--from-file=infra/policy.json")
     k("storage", "apply", "-f", "infra/minio.yaml")
     k("storage", "wait", "job/bucket", "--for=condition=complete", "--timeout=300s")
+    print("Бакет создан. Установка Velero")
     cred = STATE / "s3"
     cred.write_text("[default]\naws_access_key_id=labvelero\naws_secret_access_key=" + key + "\n")
     try:
@@ -336,10 +400,19 @@ def report():
     lines = ["# Журнал стенда", "", "| UTC | Шаг | Статус | Секунды | Журнал |",
              "|---|---|---|---:|---|"]
     for path in sorted(ROOT.glob("runs/*/steps.jsonl")):
-        for line in path.read_text().splitlines():
-            date, step, status, duration = json.loads(line)
-            lines.append(f"| {date} | {step} | {status} | {duration:.3f} | [лог]({path.parent.name}/console.log) |")
-    (ROOT / "runs/report.md").write_text("\n".join(lines)+"\n")
+        try:
+            if getattr(path.stat(), "st_flags", 0) & 0x40000000:  # macOS SF_DATALESS
+                raise OSError("журнал выгружен из локального хранилища")
+            for line in path.read_text().splitlines():
+                date, step, status, duration = json.loads(line)
+                lines.append(f"| {date} | {step} | {status} | {duration:.3f} | [лог]({path.parent.name}/console.log) |")
+        except (OSError, ValueError, TypeError) as err:
+            print("Пропущен журнал", path.parent.name, err)
+            lines.append(f"| {path.parent.name} | журнал недоступен | UNKNOWN | — | — |")
+    output = ROOT / "runs/report.md"
+    temp = output.with_suffix(".tmp")
+    temp.write_text("\n".join(lines)+"\n")
+    temp.replace(output)
 
 
 ACTIONS = {"setup": setup, "seed": seed, "backup": backup, "schedule": schedule,
@@ -401,7 +474,10 @@ def dispatch():
                 print(step, status, round(elapsed, 3), "s")
                 with (RUN / "steps.jsonl").open("a") as out:
                     print(json.dumps([date, step, status, elapsed]), file=out)
-                report()
+                try:
+                    report()
+                except OSError as err:
+                    print("Не удалось обновить отчёт. Записи остались в steps.jsonl:", err)
 
 
 if __name__ == "__main__":
